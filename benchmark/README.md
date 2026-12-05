@@ -15,7 +15,7 @@ Environment: GitHub Actions `ubuntu-latest`, MoonBit nightly 0.1.20261204, Node.
 
 ## Who the other side is
 
-`Milky2018/xml` is published from [`moonbit-community/xml-mbt`](https://github.com/moonbit-community/xml-mbt) — its `moon.mod` still names `Milky2018/xml`, and the 0.6.1 dependency resolves to that repository's current `main`. So the comparison below already runs that project's code.
+`Milky2018/xml` is published from [`moonbit-community/xml-mbt`](https://github.com/moonbit-community/xml-mbt) — its `moon.mod` still names `Milky2018/xml`. The 0.6.1 dependency resolves to that repository's current `main` up to a `#derive` syntax migration in three files, so the comparison below already runs that project's code.
 
 There are two tables. The first uses fixtures written for this project. The second reproduces the seven cases from `xml-mbt`'s own benchmark file, so the comparison also covers the shapes its author chose to measure.
 

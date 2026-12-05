@@ -15,7 +15,7 @@ Targets `native`, `wasm`, and `wasm-gc`.
 
 ## Performance
 
-Same input, same amount of materialized output — the tree here, the event array from `Milky2018/xml`'s `read_events_until_eof`. Native, from a CI benchmark run on `ubuntu-latest`:
+Same input, same amount of materialized output — the tree here, the event array from `Milky2018/xml`'s `read_events_until_eof`. Native, from [a CI benchmark run](https://github.com/justjavac/moonbit-xml/actions/runs/47508373815) on `ubuntu-latest`:
 
 | Workload | justjavac/xml | Milky2018/xml | Ratio |
 | --- | ---: | ---: | ---: |

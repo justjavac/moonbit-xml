@@ -8,6 +8,8 @@ Lossless XML parsing with UTF-16 source offsets, namespace resolution, and lazy 
 
 Parsing a 260 KB catalogue takes **613 µs on native** — about **14× faster** than `Milky2018/xml` on the same input while materializing the same document. The gap widens on entity-heavy input, where lazy decoding avoids expanding entities nobody reads: **827×** on 5000 references, and **130×** on a 2 MiB text node. `wasm` reaches 15× on the catalogue; `wasm-gc` is narrower (9.7×) because its allocator is cheap enough that per-event objects cost little.
 
+Four other XML parsers on mooncakes are measured against the same fixtures. The closest, `marianoguerra/xml`, is 5.0× behind on native and 1.6× on the `wasm-gc` catalogue; `moonbit-community/XMLParser`, `moonbitstack/moonxml`, and `thy1016/moonxml` are 8.8× or more behind everywhere. Tables in [`benchmark/README.md`](benchmark/README.md).
+
 ## Install
 
 ```bash

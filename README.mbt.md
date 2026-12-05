@@ -6,7 +6,7 @@ Lossless XML parsing with UTF-16 source offsets, namespace resolution, and lazy 
 
 ## Performance
 
-Parsing a 260 KB catalogue takes **830 µs on native** — about **12× faster** than `Milky2018/xml` on the same input while materializing the same document. The gap widens on entity-heavy input, where lazy decoding avoids expanding entities nobody reads: **280×** on 5000 references, and **80×** on a 2 MiB text node. `wasm` is close behind at 19× on the catalogue; `wasm-gc` is narrower (7.9×) because its allocator is cheap enough that per-event objects cost little.
+Parsing a 260 KB catalogue takes **578 µs on native** — about **13× faster** than `Milky2018/xml` on the same input while materializing the same document. The gap widens on entity-heavy input, where lazy decoding avoids expanding entities nobody reads: **340×** on 5000 references, and **46×** on a 2 MiB text node. `wasm` reaches 21× on the catalogue; `wasm-gc` is narrower (8.5×) because its allocator is cheap enough that per-event objects cost little.
 
 ## Install
 
@@ -62,6 +62,7 @@ doc.error()          // Some(6), the offset of the mismatched close tag
 ## Not implemented
 
 - DTD validation, parameter entities, and external entities. The internal subset is scanned for general entity declarations only.
+- Entity replacement text is expanded as characters, not re-parsed as markup. A declared entity whose value contains elements yields that markup as text rather than as children.
 - XML 1.1 and the full `NameStartChar` production: non-ASCII code units are accepted as name characters wholesale rather than checked against the character tables.
 - XInclude, XPath, and XSLT.
 

@@ -75,14 +75,16 @@ jobs:
           for target in native wasm wasm-gc; do
             echo "## ${{ matrix.os }} / ${target}" | tee -a results.md
             echo "" >> results.md
-            if moon bench --target "$target" --release -p justjavac/xml-benchmark --file bench.mbt 2>&1 | tee out.txt; then
-              echo '```' >> results.md
-              grep -E "bench .*(ok|FAILED)|ns ±|µs ±|ms ±| s ±|Total tests" out.txt >> results.md || true
-              echo '```' >> results.md
-            else
-              echo "_(target failed or unsupported)_" >> results.md
-              failed=1
-            fi
+            echo '```' >> results.md
+            for file in bench.mbt bench_upstream.mbt; do
+              if moon bench --target "$target" --release -p justjavac/xml-benchmark --file "$file" 2>&1 | tee out.txt; then
+                grep -E "bench .*(ok|FAILED)|ns ±|µs ±|ms ±| s ±|Total tests" out.txt >> results.md || true
+              else
+                echo "${file} failed or unsupported on this target" >> results.md
+                failed=1
+              fi
+            done
+            echo '```' >> results.md
             echo "" >> results.md
           done
           exit "$failed"

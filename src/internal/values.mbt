@@ -1,0 +1,469 @@
+///|
+/// The index of a key in a flat key/value array, or -1.
+///
+/// XML names are case-sensitive, so this is an exact comparison.
+pub fn find_pair(
+  list : Array[String],
+  key : String,
+  stride~ : Int32 = 2,
+) -> Int32 {
+  let mut i = 0
+  while i < list.length() {
+    if list[i] == key {
+      return i
+    }
+    i += stride
+  }
+  -1
+}
+
+///|
+/// The maximum nesting depth followed when expanding DTD entities.
+const MAX_ENTITY_DEPTH = 8
+
+///|
+/// The maximum number of code units written by one entity expansion.
+const MAX_ENTITY_OUTPUT = 1_000_000
+
+///|
+/// Write one Unicode code point as UTF-16.
+fn write_code_point(out : StringBuilder, code : Int32) -> Unit {
+  if code < 0 || code > 0x10FFFF {
+    return
+  }
+  if code <= 0xFFFF {
+    out.write_char(code.unsafe_to_char())
+  } else {
+    let value = code - 0x10000
+    out.write_char((0xD800 + (value >> 10)).unsafe_to_char())
+    out.write_char((0xDC00 + (value & 0x3FF)).unsafe_to_char())
+  }
+}
+
+///|
+/// The replacement for one of XML's five predefined entities.
+fn predefined(name : String) -> String? {
+  if name == "lt" {
+    Some("<")
+  } else if name == "gt" {
+    Some(">")
+  } else if name == "amp" {
+    Some("&")
+  } else if name == "quot" {
+    Some("\"")
+  } else if name == "apos" {
+    Some("'")
+  } else {
+    None
+  }
+}
+
+///|
+/// Decode a character or numeric reference starting at `at`, which holds `&`.
+///
+/// Returns the offset just past the reference and appends its replacement, or
+/// -1 when the reference is malformed.
+fn decode_reference(
+  tree : Tree,
+  out : StringBuilder,
+  raw : String,
+  at : Int32,
+  depth : Int32,
+  budget : Int32,
+) -> (Int32, Int32) {
+  let length = raw.length()
+  let limit = if at + 34 < length { at + 34 } else { length }
+  let mut i = at + 1
+  while i < limit && unsafe_code_at(raw, i) != 59 {
+    i += 1
+  }
+  if i >= limit || unsafe_code_at(raw, i) != 59 {
+    return (-1, budget)
+  }
+  let name = slice(raw, at + 1, i)
+  let end = i + 1
+  if name.length() == 0 {
+    return (-1, budget)
+  }
+  if unsafe_code_at(name, 0) == 35 {
+    let hex = name.length() > 1 &&
+      (unsafe_code_at(name, 1) == 120 || unsafe_code_at(name, 1) == 88)
+    let start = if hex { 2 } else { 1 }
+    if start >= name.length() {
+      return (-1, budget)
+    }
+    let mut code = 0
+    let mut j = start
+    while j < name.length() {
+      let digit = unsafe_code_at(name, j)
+      let value = if digit >= 48 && digit <= 57 {
+        digit - 48
+      } else if hex && digit >= 97 && digit <= 102 {
+        digit - 87
+      } else if hex && digit >= 65 && digit <= 70 {
+        digit - 55
+      } else {
+        return (-1, budget)
+      }
+      code = code * (if hex { 16 } else { 10 }) + value
+      if code > 0x10FFFF {
+        return (-1, budget)
+      }
+      j += 1
+    }
+    write_code_point(out, code)
+    return (end, budget - 1)
+  }
+  match predefined(name) {
+    Some(value) => {
+      out.write_string(value)
+      (end, budget - 1)
+    }
+    None =>
+      match tree.entities {
+        Some(entities) if depth < MAX_ENTITY_DEPTH =>
+          match entities.get(name) {
+            Some(value) =>
+              (end, decode_into(tree, out, value, depth + 1, budget))
+            None => {
+              out.write_string("&")
+              out.write_string(name)
+              out.write_string(";")
+              (end, budget - 1)
+            }
+          }
+        _ => {
+          out.write_string("&")
+          out.write_string(name)
+          out.write_string(";")
+          (end, budget - 1)
+        }
+      }
+  }
+}
+
+///|
+/// Append `raw` to `out`, expanding entity references.
+///
+/// Returns the remaining output budget so nested DTD entities cannot expand
+/// without bound.
+fn decode_into(
+  tree : Tree,
+  out : StringBuilder,
+  raw : String,
+  depth : Int32,
+  budget : Int32,
+) -> Int32 {
+  let length = raw.length()
+  let mut i = 0
+  let mut budget = budget
+  let mut clean = 0
+  while i < length {
+    if budget <= 0 {
+      return 0
+    }
+    if unsafe_code_at(raw, i) == 38 {
+      if i > clean {
+        out.write_substring(raw, clean, i - clean)
+      }
+      let (next, remaining) = decode_reference(tree, out, raw, i, depth, budget)
+      if next == -1 {
+        out.write_char('&')
+        i += 1
+        budget -= 1
+      } else {
+        i = next
+        budget = remaining
+      }
+      clean = i
+      continue
+    }
+    i += 1
+  }
+  if length > clean {
+    out.write_substring(raw, clean, length - clean)
+  }
+  budget
+}
+
+///|
+/// Decode every entity reference in `raw`.
+pub fn decode(tree : Tree, raw : String) -> String {
+  if !raw.contains("&") {
+    return raw
+  }
+  let out = StringBuilder()
+  let _ = decode_into(tree, out, raw, 0, MAX_ENTITY_OUTPUT)
+  out.to_string()
+}
+
+///|
+/// Decode an attribute value: entity references plus XML's whitespace
+/// normalization, which folds tab, newline, and carriage return into a space.
+fn decode_attribute(tree : Tree, raw : String) -> String {
+  let mut dirty = false
+  let mut i = 0
+  while i < raw.length() {
+    let code = unsafe_code_at(raw, i)
+    if code == 38 || code == 9 || code == 10 || code == 13 {
+      dirty = true
+      break
+    }
+    i += 1
+  }
+  if !dirty {
+    return raw
+  }
+  let expanded = if raw.contains("&") {
+    let out = StringBuilder()
+    let _ = decode_into(tree, out, raw, 0, MAX_ENTITY_OUTPUT)
+    out.to_string()
+  } else {
+    raw
+  }
+  let out = StringBuilder()
+  let mut j = 0
+  let mut clean = 0
+  while j < expanded.length() {
+    let code = unsafe_code_at(expanded, j)
+    if code == 9 || code == 10 || code == 13 {
+      if j > clean {
+        out.write_substring(expanded, clean, j - clean)
+      }
+      out.write_char(' ')
+      j += 1
+      clean = j
+      continue
+    }
+    j += 1
+  }
+  if expanded.length() > clean {
+    out.write_substring(expanded, clean, expanded.length() - clean)
+  }
+  out.to_string()
+}
+
+///|
+/// The element's attributes as a flat `[name, value, ...]` array.
+///
+/// Values are entity-decoded and whitespace-normalized; names keep their
+/// authored case and prefix.
+pub fn pairs(tree : Tree, id : Int32) -> Array[String] {
+  if tree.pairs is Some(cache) && cache[id] is Some(cached) {
+    return cached
+  }
+  let output : Array[String] = []
+  let source = tree.source
+  let end = tree.end[id] - 1
+  let mut i = tree.head[id]
+  while i < end {
+    let code = unsafe_code_at(source, i)
+    if is_space(code) || code == 47 {
+      i += 1
+      continue
+    }
+    let from = i
+    i += 1
+    while i < end && is_name_char(unsafe_code_at(source, i)) {
+      i += 1
+    }
+    let name = slice(source, from, i)
+    while i < end && is_space(unsafe_code_at(source, i)) {
+      i += 1
+    }
+    let mut value = ""
+    if code_at(source, i) == 61 {
+      i += 1
+      while i < end && is_space(unsafe_code_at(source, i)) {
+        i += 1
+      }
+      let quote = code_at(source, i)
+      if quote == 34 || quote == 39 {
+        let close = quoted_end(source, quote, i + 1)
+        if close == -1 || close > end {
+          value = slice(source, i + 1, end)
+          i = end
+        } else {
+          value = slice(source, i + 1, close)
+          i = close + 1
+        }
+      } else {
+        let start = i
+        while i < end &&
+              !is_space(unsafe_code_at(source, i)) &&
+              unsafe_code_at(source, i) != 47 {
+          i += 1
+        }
+        value = slice(source, start, i)
+      }
+    }
+    if find_pair(output, name) == -1 {
+      output.push(name)
+      output.push(decode_attribute(tree, value))
+    }
+  }
+  if tree.pairs is None {
+    tree.pairs = Some(Array::make(tree.size, None))
+  }
+  tree.pairs.unwrap()[id] = Some(output)
+  output
+}
+
+///|
+/// The decoded value of one attribute, or `None` when absent.
+pub fn attribute(tree : Tree, id : Int32, name : String) -> String? {
+  let list = pairs(tree, id)
+  let at = find_pair(list, name)
+  if at == -1 {
+    None
+  } else {
+    Some(list[at + 1])
+  }
+}
+
+///|
+/// The decoded content of a leaf node, built on first use.
+pub fn value(tree : Tree, id : Int32) -> String {
+  if tree.values is Some(cache) && cache[id] is Some(cached) {
+    return cached
+  }
+  let source = tree.source
+  let from = tree.from[id]
+  let to = tree.to[id]
+  let output = if tree.kind[id] == Kind::Text {
+    if find_in(source, "&", from, to) == -1 {
+      slice(source, from, to)
+    } else {
+      decode(tree, slice(source, from, to))
+    }
+  } else {
+    slice(source, from, to)
+  }
+  if tree.values is None {
+    tree.values = Some(Array::make(tree.size, None))
+  }
+  tree.values.unwrap()[id] = Some(output)
+  output
+}
+
+///|
+/// The decoded text of all descendant text and CDATA nodes of `id`.
+pub fn text(tree : Tree, id : Int32) -> String {
+  if tree.kind[id] == Kind::Text || tree.kind[id] == Kind::CData {
+    return value(tree, id)
+  }
+  let output = StringBuilder()
+  let source = tree.source
+  for current in (id + 1)..<tree.stop[id] {
+    let kind = tree.kind[current]
+    if kind == Kind::Text {
+      let from = tree.from[current]
+      let to = tree.to[current]
+      if find_in(source, "&", from, to) == -1 {
+        output.write_substring(source, from, to - from)
+      } else {
+        let _ = decode_into(
+          tree,
+          output,
+          slice(source, from, to),
+          0,
+          MAX_ENTITY_OUTPUT,
+        )
+      }
+    } else if kind == Kind::CData {
+      output.write_substring(
+        source,
+        tree.from[current],
+        tree.to[current] - tree.from[current],
+      )
+    }
+  }
+  output.to_string()
+}
+
+///|
+/// The target of a processing instruction.
+pub fn target(tree : Tree, id : Int32) -> String {
+  slice(tree.source, tree.from[id], tree.head[id])
+}
+
+///|
+/// The data of a processing instruction, without the leading whitespace.
+pub fn data(tree : Tree, id : Int32) -> String {
+  let from = tree.head[id]
+  let to = tree.to[id]
+  let mut start = from
+  while start < to && is_space(unsafe_code_at(tree.source, start)) {
+    start += 1
+  }
+  slice(tree.source, start, to)
+}
+
+///|
+/// The namespace declarations in scope at `id`, outermost first.
+///
+/// Each entry is a prefix and its URI; the empty prefix is the default
+/// namespace. Declarations are collected from the ancestors on first use and
+/// cached, so a document that never asks about namespaces pays nothing.
+pub fn bindings(tree : Tree, id : Int32) -> Array[(String, String)] {
+  if tree.bindings is Some(cache) && cache[id] is Some(cached) {
+    return cached
+  }
+  let chain : Array[Int32] = []
+  let mut current = id
+  while current >= 0 {
+    chain.push(current)
+    current = tree.parent[current]
+  }
+  let output : Array[(String, String)] = []
+  let mut at = chain.length() - 1
+  while at >= 0 {
+    let node = chain[at]
+    if tree.kind[node] == Kind::Element {
+      let list = pairs(tree, node)
+      let mut i = 0
+      while i < list.length() {
+        let name = list[i]
+        if name == "xmlns" {
+          output.push(("", list[i + 1]))
+        } else if name.length() > 6 &&
+          name.unsafe_get(0).to_int() == 120 &&
+          name.unsafe_get(1).to_int() == 109 &&
+          name.unsafe_get(2).to_int() == 108 &&
+          name.unsafe_get(3).to_int() == 110 &&
+          name.unsafe_get(4).to_int() == 115 &&
+          name.unsafe_get(5).to_int() == 58 {
+          output.push((slice(name, 6, name.length()), list[i + 1]))
+        }
+        i += 2
+      }
+    }
+    at -= 1
+  }
+  if tree.bindings is None {
+    tree.bindings = Some(Array::make(tree.size, None))
+  }
+  tree.bindings.unwrap()[id] = Some(output)
+  output
+}
+
+///|
+/// The URI bound to `prefix` at `id`, or `None` when unbound.
+pub fn namespace_uri(tree : Tree, id : Int32, prefix : String) -> String? {
+  if prefix == "xml" {
+    return Some("http://www.w3.org/XML/1998/namespace")
+  }
+  let list = bindings(tree, id)
+  let mut i = list.length() - 1
+  while i >= 0 {
+    let (bound, uri) = list[i]
+    if bound == prefix {
+      if uri == "" {
+        return None
+      }
+      return Some(uri)
+    }
+    i -= 1
+  }
+  None
+}

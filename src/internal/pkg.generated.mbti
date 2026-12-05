@@ -1,0 +1,102 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "justjavac/xml/internal"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn attribute(Tree, Int32, String) -> String?
+
+pub fn bindings(Tree, Int32) -> Array[(String, String)]
+
+pub fn build(String) -> Tree
+
+pub fn code_at(String, Int32) -> Int32
+
+pub fn data(Tree, Int32) -> String
+
+pub fn decode(Tree, String) -> String
+
+pub fn find_from(String, String, Int32) -> Int32
+
+pub fn find_pair(Array[String], String, stride? : Int32) -> Int32
+
+pub fn is_alpha(Int32) -> Bool
+
+pub fn is_digit(Int32) -> Bool
+
+pub fn is_name_char(Int32) -> Bool
+
+pub fn is_name_start(Int32) -> Bool
+
+pub fn is_space(Int32) -> Bool
+
+pub fn namespace_uri(Tree, Int32, String) -> String?
+
+pub fn pairs(Tree, Int32) -> Array[String]
+
+pub fn same_bytes(String, Int32, Int32, String) -> Bool
+
+pub fn slice(String, Int32, Int32) -> String
+
+pub fn starts_at(String, String, Int32) -> Bool
+
+pub fn target(Tree, Int32) -> String
+
+pub fn text(Tree, Int32) -> String
+
+pub fn unsafe_code_at(String, Int32) -> Int32
+
+pub fn value(Tree, Int32) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Kind {
+  Document
+  Element
+  Text
+  CData
+  Comment
+  PI
+  DocType
+}
+
+pub struct NameTable {
+  mut slots : Array[String?]
+  mut ids : Array[Int32]
+  strings : Array[String]
+  mut mask : Int32
+  mut count : Int32
+}
+pub fn NameTable::get(Self, Int32) -> String
+pub fn NameTable::intern(Self, String, Int32, Int32) -> Int32
+pub fn NameTable::intern_string(Self, String) -> Int32
+pub fn NameTable::new() -> Self
+pub fn NameTable::reserve(Self, Array[String]) -> Unit
+
+pub struct Tree {
+  source : String
+  mut size : Int32
+  kind : Array[Kind]
+  name : Array[Int32]
+  names : NameTable
+  parent : Array[Int32]
+  stop : Array[Int32]
+  start : Array[Int32]
+  end : Array[Int32]
+  from : Array[Int32]
+  to : Array[Int32]
+  head : Array[Int32]
+  mut error : Int32?
+  mut entities : Map[String, String]?
+  mut values : Array[String?]?
+  mut pairs : Array[Array[String]?]?
+  mut bindings : Array[Array[(String, String)]?]?
+}
+
+// Type aliases
+
+// Traits

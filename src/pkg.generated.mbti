@@ -1,0 +1,166 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "justjavac/xml"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse(String) -> Document
+
+// Errors
+
+// Types and methods
+pub struct Attributes {
+  // private fields
+}
+pub fn Attributes::each(Self, (String, String) -> Unit) -> Unit
+pub fn Attributes::get(Self, String) -> String?
+pub fn Attributes::has(Self, String) -> Bool
+pub fn Attributes::is_empty(Self) -> Bool
+pub fn Attributes::length(Self) -> Int32
+pub fn Attributes::to_map(Self) -> Map[String, String]
+pub impl Eq for Attributes
+pub impl @debug.Debug for Attributes
+
+pub struct CData {
+  // private fields
+}
+pub fn CData::end(Self) -> Int32
+pub fn CData::start(Self) -> Int32
+pub fn CData::value(Self) -> String
+pub impl Eq for CData
+pub impl @debug.Debug for CData
+
+pub struct Comment {
+  // private fields
+}
+pub fn Comment::end(Self) -> Int32
+pub fn Comment::start(Self) -> Int32
+pub fn Comment::value(Self) -> String
+pub impl Eq for Comment
+pub impl @debug.Debug for Comment
+
+pub struct Cursor {
+  // private fields
+}
+pub fn Cursor::element(Self) -> Element?
+pub fn Cursor::first_child(Self) -> Self?
+pub fn Cursor::kind(Self) -> NodeKind
+pub fn Cursor::next_sibling(Self) -> Self?
+pub fn Cursor::node(Self) -> Node?
+pub fn Cursor::parent(Self) -> Self?
+
+pub struct DocType {
+  // private fields
+}
+pub fn DocType::end(Self) -> Int32
+pub fn DocType::start(Self) -> Int32
+pub fn DocType::value(Self) -> String
+pub impl Eq for DocType
+pub impl @debug.Debug for DocType
+
+pub struct Document {
+  // private fields
+}
+pub fn Document::all(Self, String) -> Array[Element]
+pub fn Document::children(Self) -> Array[Node]
+pub fn Document::cursor(Self) -> Cursor
+pub fn Document::end(Self) -> Int32
+pub fn Document::error(Self) -> Int32?
+pub fn Document::find(Self, String) -> Element?
+pub fn Document::is_well_formed(Self) -> Bool
+pub fn Document::position(Self, Int32) -> Position
+pub fn Document::root(Self) -> Element?
+pub fn Document::source(Self) -> String
+pub fn Document::start(Self) -> Int32
+pub fn Document::stringify(Self) -> String
+pub fn Document::walk(Self, (Cursor) -> Unit) -> Unit
+pub impl Eq for Document
+pub impl @debug.Debug for Document
+
+pub struct Element {
+  // private fields
+}
+pub fn Element::all(Self, String) -> Array[Self]
+pub fn Element::attr_namespace_uri(Self, String) -> String?
+pub fn Element::attributes(Self) -> Attributes
+pub fn Element::children(Self) -> Array[Node]
+pub fn Element::cursor(Self) -> Cursor
+pub fn Element::elements(Self) -> Array[Self]
+pub fn Element::end(Self) -> Int32
+pub fn Element::find(Self, String) -> Self?
+pub fn Element::get_attr(Self, String) -> String?
+pub fn Element::has_attr(Self, String) -> Bool
+pub fn Element::inner(Self) -> String
+pub fn Element::is_empty_element(Self) -> Bool
+pub fn Element::local_name(Self) -> String
+pub fn Element::name(Self) -> String
+pub fn Element::namespace_uri(Self) -> String?
+pub fn Element::prefix(Self) -> String
+pub fn Element::start(Self) -> Int32
+pub fn Element::stringify(Self) -> String
+pub fn Element::text(Self) -> String
+pub fn Element::walk(Self, (Cursor) -> Unit) -> Unit
+pub impl Eq for Element
+pub impl @debug.Debug for Element
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Node {
+  Element(Element)
+  Text(Text)
+  CData(CData)
+  Comment(Comment)
+  PI(PI)
+  DocType(DocType)
+}
+pub fn Node::end(Self) -> Int32
+pub fn Node::start(Self) -> Int32
+pub fn Node::stringify(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NodeKind {
+  Document
+  Element
+  Text
+  CData
+  Comment
+  PI
+  DocType
+}
+
+pub struct PI {
+  // private fields
+}
+pub fn PI::data(Self) -> String
+pub fn PI::end(Self) -> Int32
+pub fn PI::start(Self) -> Int32
+pub fn PI::target(Self) -> String
+pub impl Eq for PI
+pub impl @debug.Debug for PI
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Parent {
+  Document(Document)
+  Element(Element)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Position {
+  line : Int32
+  column : Int32
+}
+
+pub struct Text {
+  // private fields
+}
+pub fn Text::end(Self) -> Int32
+pub fn Text::raw(Self) -> String
+pub fn Text::start(Self) -> Int32
+pub fn Text::value(Self) -> String
+pub impl Eq for Text
+pub impl @debug.Debug for Text
+
+// Type aliases
+
+// Traits

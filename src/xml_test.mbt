@@ -234,6 +234,28 @@ test "a nested default namespace overrides the outer one" {
 }
 
 ///|
+test "a declaration inside a sibling does not leak out" {
+  let doc = @xml.parse(
+    "<r xmlns:p=\"urn:p\"><a xmlns:q=\"urn:q\"><q:x/></a><q:z/></r>",
+  )
+  assert_eq(doc.find("x").unwrap().namespace_uri(), Some("urn:q"))
+  // `z` is a sibling of `a`, so `q` was never in scope for it.
+  assert_eq(doc.find("z").unwrap().namespace_uri(), None)
+}
+
+///|
+test "an inner scope overrides a prefix without changing the outer one" {
+  let doc = @xml.parse(
+    "<r xmlns:p=\"urn:outer\"><m><p:a/></m><o xmlns:p=\"urn:inner\"><p:b/></o><p:c/></r>",
+  )
+  assert_eq(doc.find("a").unwrap().namespace_uri(), Some("urn:outer"))
+  assert_eq(doc.find("b").unwrap().namespace_uri(), Some("urn:inner"))
+  // `c` follows `o` in the source but sits outside it, so it keeps the outer
+  // binding. This fails if a scope extends the list it inherited in place.
+  assert_eq(doc.find("c").unwrap().namespace_uri(), Some("urn:outer"))
+}
+
+///|
 test "a self-closing root is still the root" {
   let doc = @xml.parse("<?xml version=\"1.0\"?><r/>")
   assert_true(doc.is_well_formed())

@@ -404,51 +404,97 @@ pub fn data(tree : Tree, id : Int32) -> String {
 }
 
 ///|
+/// Whether `name` is `xmlns` or starts with `xmlns:`, tested without slicing.
+fn is_declaration(name : String) -> Bool {
+  name.length() >= 5 &&
+  name.unsafe_get(0).to_int() == 120 &&
+  name.unsafe_get(1).to_int() == 109 &&
+  name.unsafe_get(2).to_int() == 108 &&
+  name.unsafe_get(3).to_int() == 110 &&
+  name.unsafe_get(4).to_int() == 115 &&
+  (name.length() == 5 || name.unsafe_get(5).to_int() == 58)
+}
+
+///|
+/// The declarations `id` adds to `inherited`.
+///
+/// A scope that declares nothing returns `inherited` unchanged, so the common
+/// case shares the parent's list instead of copying it. This is what keeps a
+/// deep document with a wide root cheap: only the elements that introduce a
+/// prefix pay for an array.
+fn extend_bindings(
+  tree : Tree,
+  id : Int32,
+  inherited : Array[(String, String)],
+) -> Array[(String, String)] {
+  if tree.kind[id] != Kind::Element {
+    return inherited
+  }
+  let list = pairs(tree, id)
+  let mut declares = false
+  let mut i = 0
+  while i < list.length() {
+    if is_declaration(list[i]) {
+      declares = true
+      break
+    }
+    i += 2
+  }
+  if !declares {
+    return inherited
+  }
+  let output : Array[(String, String)] = []
+  output.reserve_capacity(inherited.length() + list.length() / 2)
+  output.append(inherited)
+  let mut i = 0
+  while i < list.length() {
+    let name = list[i]
+    if is_declaration(name) {
+      let prefix = if name.length() == 5 {
+        ""
+      } else {
+        slice(name, 6, name.length())
+      }
+      output.push((prefix, list[i + 1]))
+    }
+    i += 2
+  }
+  output
+}
+
+///|
 /// The namespace declarations in scope at `id`, outermost first.
 ///
 /// Each entry is a prefix and its URI; the empty prefix is the default
-/// namespace. Declarations are collected from the ancestors on first use and
-/// cached, so a document that never asks about namespaces pays nothing.
+/// namespace. Bindings are built from the nearest ancestor that already has
+/// them and cached per element, so a document that never asks about namespaces
+/// pays nothing and a repeated query is a lookup.
 pub fn bindings(tree : Tree, id : Int32) -> Array[(String, String)] {
   if tree.bindings is Some(cache) && cache[id] is Some(cached) {
     return cached
   }
   let chain : Array[Int32] = []
+  let mut inherited : Array[(String, String)] = []
   let mut current = id
   while current >= 0 {
+    if tree.bindings is Some(cache) && cache[current] is Some(cached) {
+      inherited = cached
+      break
+    }
     chain.push(current)
     current = tree.parent[current]
-  }
-  let output : Array[(String, String)] = []
-  let mut at = chain.length() - 1
-  while at >= 0 {
-    let node = chain[at]
-    if tree.kind[node] == Kind::Element {
-      let list = pairs(tree, node)
-      let mut i = 0
-      while i < list.length() {
-        let name = list[i]
-        if name == "xmlns" {
-          output.push(("", list[i + 1]))
-        } else if name.length() > 6 &&
-          name.unsafe_get(0).to_int() == 120 &&
-          name.unsafe_get(1).to_int() == 109 &&
-          name.unsafe_get(2).to_int() == 108 &&
-          name.unsafe_get(3).to_int() == 110 &&
-          name.unsafe_get(4).to_int() == 115 &&
-          name.unsafe_get(5).to_int() == 58 {
-          output.push((slice(name, 6, name.length()), list[i + 1]))
-        }
-        i += 2
-      }
-    }
-    at -= 1
   }
   if tree.bindings is None {
     tree.bindings = Some(Array::make(tree.size, None))
   }
-  tree.bindings.unwrap()[id] = Some(output)
-  output
+  let cache = tree.bindings.unwrap()
+  let mut at = chain.length() - 1
+  while at >= 0 {
+    inherited = extend_bindings(tree, chain[at], inherited)
+    cache[chain[at]] = Some(inherited)
+    at -= 1
+  }
+  inherited
 }
 
 ///|

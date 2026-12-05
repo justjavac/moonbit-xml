@@ -49,8 +49,11 @@ pub(all) enum NodeKind {
 ///|
 /// A position in a document, addressed by node id.
 ///
-/// A cursor is a small value: moving one allocates nothing, so walking a tree
-/// with `Document::walk` or `Element::walk` creates no per-node heap objects.
+/// A cursor is a two-field handle over the document, so moving one is a field
+/// write rather than a tree search, and a walk builds no intermediate array.
+/// Each cursor handed to a visitor is still one small struct, which is the
+/// per-node cost a walk pays.
+///
 /// A cursor can also stand on the document node itself, which `Cursor::kind`
 /// reports as `NodeKind::Document` and `Cursor::node` reports as `None`.
 ///
@@ -425,8 +428,9 @@ pub fn Document::cursor(self : Document) -> Cursor {
 /// Visit every node in the document in document order, the document node
 /// excluded.
 ///
-/// The walk is a flat scan over node ids, so it neither allocates per node nor
-/// recurses: depth is bounded by the tree, not by the stack.
+/// The walk is a flat scan over node ids: it does not recurse, so depth is
+/// bounded by the tree rather than by the stack, and it builds no intermediate
+/// array.
 ///
 /// ```mbt check
 /// test "walk counts nodes by kind" {
@@ -925,8 +929,8 @@ pub fn Element::cursor(self : Element) -> Cursor {
 ///|
 /// Visit every descendant of this element, the element itself excluded.
 ///
-/// The walk is a flat scan over ids, so it neither allocates per node nor
-/// recurses: 2000 levels of nesting are walked in a loop, not on the stack.
+/// The walk is a flat scan over ids: it does not recurse, so 2000 levels of
+/// nesting are walked in a loop rather than on the stack.
 pub fn Element::walk(self : Element, visit : (Cursor) -> Unit) -> Unit {
   walk_nodes(self.ctx, self.id, visit)
 }

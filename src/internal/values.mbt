@@ -56,10 +56,14 @@ fn write_reference_literal(
 ///|
 /// Decode a character or numeric reference starting at `at`, which holds `&`.
 ///
-/// Returns the offset just past the reference and appends its replacement, or
-/// -1 when the reference is malformed. The name is compared in place, so a
-/// predefined reference allocates nothing; only an entity the document itself
-/// declared needs the name as a string, and only to look it up.
+/// Returns the offset just past the reference, or -1 when it is malformed, and
+/// charges the budget through `budget`. The remaining budget travels by
+/// reference rather than in the return value: a tuple would allocate on every
+/// reference, which is the one thing this loop cannot afford.
+///
+/// The name is compared in place, so a predefined reference allocates nothing;
+/// only an entity the document itself declared needs the name as a string, and
+/// only to look it up.
 fn decode_reference(
   tree : Tree,
   out : StringBuilder,
@@ -67,8 +71,8 @@ fn decode_reference(
   at : Int32,
   to : Int32,
   depth : Int32,
-  budget : Int32,
-) -> (Int32, Int32) {
+  budget : Ref[Int32],
+) -> Int32 {
   let limit = if at + 34 < to { at + 34 } else { to }
   let from = at + 1
   let mut i = from
@@ -76,7 +80,7 @@ fn decode_reference(
     i += 1
   }
   if i >= limit || unsafe_code_at(source, i) != 59 || i == from {
-    return (-1, budget)
+    return -1
   }
   let end = i + 1
   if unsafe_code_at(source, from) == 35 {
@@ -87,7 +91,7 @@ fn decode_reference(
       )
     let start = if hex { from + 2 } else { from + 1 }
     if start >= i {
-      return (-1, budget)
+      return -1
     }
     let mut code = 0
     let mut j = start
@@ -100,68 +104,77 @@ fn decode_reference(
       } else if hex && digit >= 65 && digit <= 70 {
         digit - 55
       } else {
-        return (-1, budget)
+        return -1
       }
       code = code * (if hex { 16 } else { 10 }) + value
       if code > 0x10FFFF {
-        return (-1, budget)
+        return -1
       }
       j += 1
     }
     write_code_point(out, code)
-    return (end, budget - 1)
+    budget.val -= 1
+    return end
   }
   if same_bytes(source, from, i, "lt") {
     out.write_char('<')
-    return (end, budget - 1)
+    budget.val -= 1
+    return end
   }
   if same_bytes(source, from, i, "gt") {
     out.write_char('>')
-    return (end, budget - 1)
+    budget.val -= 1
+    return end
   }
   if same_bytes(source, from, i, "amp") {
     out.write_char('&')
-    return (end, budget - 1)
+    budget.val -= 1
+    return end
   }
   if same_bytes(source, from, i, "quot") {
     out.write_char('"')
-    return (end, budget - 1)
+    budget.val -= 1
+    return end
   }
   if same_bytes(source, from, i, "apos") {
     out.write_char('\'')
-    return (end, budget - 1)
+    budget.val -= 1
+    return end
   }
   if tree.entities is Some(entities) && depth < MAX_ENTITY_DEPTH {
     match entities.get(slice(source, from, i)) {
-      Some(replacement) =>
-        (
-          end,
-          decode_range(
-            tree,
-            out,
-            replacement,
-            0,
-            replacement.length(),
-            depth + 1,
-            budget,
-          ),
+      Some(replacement) => {
+        decode_range(
+          tree,
+          out,
+          replacement,
+          0,
+          replacement.length(),
+          depth + 1,
+          budget,
         )
+        end
+      }
       None => {
         write_reference_literal(out, source, from, i)
-        (end, budget - 1)
+        budget.val -= 1
+        end
       }
     }
   } else {
     write_reference_literal(out, source, from, i)
-    (end, budget - 1)
+    budget.val -= 1
+    end
   }
 }
 
 ///|
 /// Decode every entity reference in the source range `[from, to)`.
 ///
-/// Returns the remaining budget. The range is used instead of a string so that
-/// a text node never has to be copied out of the source before it is decoded.
+/// The range is used instead of a string so that a text node never has to be
+/// copied out of the source before it is decoded. The budget is a safety valve
+/// for entity bombs: once it runs out, the rest of the range is dropped rather
+/// than expanded.
 fn decode_range(
   tree : Tree,
   out : StringBuilder,
@@ -169,16 +182,13 @@ fn decode_range(
   from : Int32,
   to : Int32,
   depth : Int32,
-  budget : Int32,
-) -> Int32 {
+  budget : Ref[Int32],
+) -> Unit {
   let mut at = from
-  let mut budget = budget
   let mut clean = from
   while true {
-    // The budget is a safety valve for entity bombs: once it runs out, the
-    // rest of the node is dropped rather than expanded.
-    if budget <= 0 {
-      return 0
+    if budget.val <= 0 {
+      return
     }
     let hit = find_in(source, "&", at, to)
     if hit == -1 {
@@ -187,23 +197,19 @@ fn decode_range(
     if hit > clean {
       out.write_substring(source, clean, hit - clean)
     }
-    let (next, remaining) = decode_reference(
-      tree, out, source, hit, to, depth, budget,
-    )
+    let next = decode_reference(tree, out, source, hit, to, depth, budget)
     if next == -1 {
       out.write_char('&')
       at = hit + 1
-      budget -= 1
+      budget.val -= 1
     } else {
       at = next
-      budget = remaining
     }
     clean = at
   }
   if to > clean {
     out.write_substring(source, clean, to - clean)
   }
-  budget
 }
 
 ///|
@@ -213,7 +219,8 @@ pub fn decode(tree : Tree, raw : String) -> String {
     return raw
   }
   let out = StringBuilder()
-  let _ = decode_range(tree, out, raw, 0, raw.length(), 0, MAX_ENTITY_OUTPUT)
+  let budget : Ref[Int32] = { val: MAX_ENTITY_OUTPUT, }
+  decode_range(tree, out, raw, 0, raw.length(), 0, budget)
   out.to_string()
 }
 
@@ -236,7 +243,8 @@ fn decode_attribute(tree : Tree, raw : String) -> String {
   }
   let expanded = if raw.contains("&") {
     let out = StringBuilder()
-    let _ = decode_range(tree, out, raw, 0, raw.length(), 0, MAX_ENTITY_OUTPUT)
+    let budget : Ref[Int32] = { val: MAX_ENTITY_OUTPUT, }
+    decode_range(tree, out, raw, 0, raw.length(), 0, budget)
     out.to_string()
   } else {
     raw
@@ -359,7 +367,8 @@ pub fn value(tree : Tree, id : Int32) -> String {
       slice(source, from, to)
     } else {
       let out = StringBuilder()
-      let _ = decode_range(tree, out, source, from, to, 0, MAX_ENTITY_OUTPUT)
+      let budget : Ref[Int32] = { val: MAX_ENTITY_OUTPUT, }
+      decode_range(tree, out, source, from, to, 0, budget)
       out.to_string()
     }
   } else {
@@ -380,12 +389,17 @@ pub fn text(tree : Tree, id : Int32) -> String {
   }
   let output = StringBuilder()
   let source = tree.source
+  // One budget for the whole concatenation, reset per node so that a document
+  // with many small entity-bearing nodes is limited the same way a single big
+  // one is.
+  let budget : Ref[Int32] = { val: MAX_ENTITY_OUTPUT, }
   for current in (id + 1)..<tree.stop[id] {
     let kind = tree.kind[current]
     if kind == Kind::Text {
+      budget.val = MAX_ENTITY_OUTPUT
       let from = tree.from[current]
       let to = tree.to[current]
-      let _ = decode_range(tree, output, source, from, to, 0, MAX_ENTITY_OUTPUT)
+      decode_range(tree, output, source, from, to, 0, budget)
     } else if kind == Kind::CData {
       output.write_substring(
         source,

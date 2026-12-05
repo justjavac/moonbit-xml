@@ -43,6 +43,7 @@ priv struct Builder {
   tree : Tree
   stack : Array[Int32]
   mut text : Int32
+  mut self_closing : Bool
 }
 
 ///|
@@ -81,20 +82,14 @@ fn Builder::new(source : String) -> Builder {
   tree.parent[0] = -1
   tree.end[0] = source.length()
   tree.to[0] = source.length()
-  { tree, stack: [0], text: 0, }
-}
-
-///|
-fn[T] put(items : Array[T], index : Int32, value : T) -> Unit {
-  if index < items.length() {
-    items[index] = value
-  } else {
-    items.push(value)
-  }
+  { tree, stack: [0], text: 0, self_closing: false, }
 }
 
 ///|
 /// Append a node and return its id.
+///
+/// The nine columns share one capacity, so the room for the new id is checked
+/// once per node rather than once per column.
 fn Builder::add(
   self : Builder,
   kind : Kind,
@@ -106,16 +101,29 @@ fn Builder::add(
   attrs : Int32,
 ) -> Int32 {
   let id = self.tree.size
-  self.tree.size += 1
-  put(self.tree.kind, id, kind)
-  put(self.tree.name, id, name)
-  put(self.tree.parent, id, self.stack[self.stack.length() - 1])
-  put(self.tree.stop, id, id + 1)
-  put(self.tree.start, id, outer)
-  put(self.tree.end, id, close)
-  put(self.tree.from, id, inner)
-  put(self.tree.to, id, until)
-  put(self.tree.head, id, attrs)
+  let tree = self.tree
+  if id < tree.kind.length() {
+    tree.kind[id] = kind
+    tree.name[id] = name
+    tree.parent[id] = self.stack.unsafe_get(self.stack.length() - 1)
+    tree.stop[id] = id + 1
+    tree.start[id] = outer
+    tree.end[id] = close
+    tree.from[id] = inner
+    tree.to[id] = until
+    tree.head[id] = attrs
+  } else {
+    tree.kind.push(kind)
+    tree.name.push(name)
+    tree.parent.push(self.stack.unsafe_get(self.stack.length() - 1))
+    tree.stop.push(id + 1)
+    tree.start.push(outer)
+    tree.end.push(close)
+    tree.from.push(inner)
+    tree.to.push(until)
+    tree.head.push(attrs)
+  }
+  tree.size = id + 1
   id
 }
 
@@ -182,18 +190,21 @@ fn quoted_end(source : String, quote : Int32, from : Int32) -> Int32 {
 }
 
 ///|
-/// The offset just past an open tag and whether it self-closes, or -1.
+/// The offset just past an open tag, or -1.
 ///
 /// Attribute values are skipped rather than parsed: the tag only has to be
-/// delimited here, and the pairs are read on demand later.
-fn tag_end(source : String, from : Int32) -> (Int32, Bool) {
+/// delimited here, and the pairs are read on demand later. Whether the tag
+/// self-closes is recorded on the builder rather than returned, because a tuple
+/// would allocate on every tag.
+fn Builder::tag_end(self : Builder, from : Int32) -> Int32 {
+  let source = self.tree.source
   let length = source.length()
   let mut i = from
   while i < length {
     let mut code = unsafe_code_at(source, i)
     if code == 32 || code == 62 {
       if code == 62 {
-        return (i + 1, false)
+        return i + 1
       }
       i += 1
       continue
@@ -204,7 +215,8 @@ fn tag_end(source : String, from : Int32) -> (Int32, Bool) {
         i += 1
       }
       if code_at(source, i) == 62 {
-        return (i + 1, true)
+        self.self_closing = true
+        return i + 1
       }
       continue
     }
@@ -235,7 +247,7 @@ fn tag_end(source : String, from : Int32) -> (Int32, Bool) {
     if quote == 34 || quote == 39 {
       let close = quoted_end(source, quote, i + 1)
       if close == -1 {
-        return (-1, false)
+        return -1
       }
       i = close + 1
       continue
@@ -248,7 +260,34 @@ fn tag_end(source : String, from : Int32) -> (Int32, Bool) {
       i += 1
     }
   }
-  (-1, false)
+  -1
+}
+
+///|
+/// The offset of the next single-code-unit token at or after `from`, or -1.
+///
+/// Markup usually sits right behind markup, so the first code units are scanned
+/// directly and only a long run of text falls back to the vectorized search.
+/// That is what keeps a multi-megabyte text node cheap while a tag-dense
+/// document never pays for a searcher it does not need.
+const LOOKAHEAD = 32
+
+///|
+fn find_near(source : String, token : String, from : Int32) -> Int32 {
+  let length = source.length()
+  let head = if from + LOOKAHEAD < length { from + LOOKAHEAD } else { length }
+  let code = token.unsafe_get(0).to_int()
+  let mut i = from
+  while i < head {
+    if unsafe_code_at(source, i) == code {
+      return i
+    }
+    i += 1
+  }
+  if head == length {
+    return -1
+  }
+  find_from(source, token, head)
 }
 
 ///|
@@ -355,7 +394,7 @@ pub fn build(source : String) -> Tree {
   let length = source.length()
   let mut i = 0
   while i < length {
-    let lt = find_from(source, "<", i)
+    let lt = find_near(source, "<", i)
     if lt == -1 {
       break
     }
@@ -415,7 +454,7 @@ pub fn build(source : String) -> Tree {
         builder.text = stop
         continue
       }
-      let close = find_from(source, ">", lt + 2)
+      let close = find_near(source, ">", lt + 2)
       let (stop, to) = if close == -1 {
         builder.fail(lt)
         (length, length)
@@ -446,7 +485,7 @@ pub fn build(source : String) -> Tree {
       continue
     }
     if code == 47 {
-      let close = find_from(source, ">", lt + 2)
+      let close = find_near(source, ">", lt + 2)
       if close == -1 {
         builder.flush(lt)
         builder.fail(lt)
@@ -496,7 +535,8 @@ pub fn build(source : String) -> Tree {
     while j < length && is_name_char(unsafe_code_at(source, j)) {
       j += 1
     }
-    let (close, slash) = tag_end(source, j)
+    builder.self_closing = false
+    let close = builder.tag_end(j)
     if close == -1 {
       builder.flush(lt)
       builder.fail(lt)
@@ -509,7 +549,7 @@ pub fn build(source : String) -> Tree {
     builder.text = close
     let id = builder.tree.names.intern(source, lt + 1, j)
     let node = builder.add(Kind::Element, id, lt, close, close, close, j)
-    if !slash {
+    if !builder.self_closing {
       builder.stack.push(node)
     }
   }

@@ -7,7 +7,7 @@ Targets `native`, `wasm`, and `wasm-gc`.
 ## Why it is fast
 
 - **One pass, no intermediate events.** The parser walks the source once and writes nine `Int32` columns. There is no event object per token and no name string per tag: names are interned to integer ids, and a repeated name costs a hash and a probe.
-- **Subtree ranges instead of child lists.** Ids are assigned in document order, so a subtree is `(id, stop[id])` and every traversal is index arithmetic. `children()`, `walk()`, and cursor moves allocate nothing per node.
+- **Subtree ranges instead of child lists.** Ids are assigned in document order, so a subtree is `(id, stop[id])` and every traversal is index arithmetic. The tree holds no per-node object and no child arrays; the handles a caller receives are one small struct each.
 - **Close tags compare bytes, not names.** `</item>` is matched against the open stack by comparing the source slice with the interned name, so the common case never builds a string.
 - **Values are lazy.** Attribute pairs, entity-decoded text, and namespace bindings are computed on first read. Parsing entity-heavy input costs the same as parsing plain text, and a document that is never asked for text never decodes anything.
 - **Borrowed attribute views.** `attributes()` returns a view over the cached pairs; `to_map()` is the one operation that copies.
@@ -66,7 +66,7 @@ for node in doc.root().unwrap().children() {
 }
 ```
 
-`Element::children` returns direct children; `Element::walk` visits every descendant with a cursor that allocates nothing. `Element::inner()` returns the raw source between the tags, and `Node::stringify()` returns the node's original text.
+`Element::children` returns direct children; `Element::walk` visits every descendant through a cursor, one small struct per node visited. `Element::inner()` returns the raw source between the tags, and `Node::stringify()` returns the node's original text.
 
 ## Namespaces
 

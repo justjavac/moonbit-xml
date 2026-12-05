@@ -15,20 +15,20 @@ Targets `native`, `wasm`, and `wasm-gc`.
 
 ## Performance
 
-Same input, same amount of materialized output — the tree here, the event array from `Milky2018/xml`'s `read_events_until_eof`. Native, mean of a release-mode run:
+Same input, same amount of materialized output — the tree here, the event array from `Milky2018/xml`'s `read_events_until_eof`. Native, from the CI benchmark run:
 
 | Workload | justjavac/xml | Milky2018/xml | Ratio |
 | --- | ---: | ---: | ---: |
-| catalogue, 2000 items (260 KB) | 1.45 ms | 29.18 ms | 20.1× |
-| 1000 rows × 20 attributes | 297.50 µs | 25.97 ms | 87.3× |
-| 2000 nested elements | 189.21 µs | 2.55 ms | 13.5× |
-| 2 MiB text node | 189.18 µs | 28.81 ms | 152× |
-| 5000 entity references | 14.17 µs | 21.93 ms | 1548× |
-| 1000 namespaced elements | 133.11 µs | 3.10 ms | 23.3× |
-| read all text, catalogue | 1.91 ms | 28.91 ms | 15.1× |
-| read all text, entities | 1.67 ms | 21.08 ms | 12.6× |
+| catalogue, 2000 items (260 KB) | 830.05 µs | 9.80 ms | 11.8× |
+| 1000 rows × 20 attributes | 314.56 µs | 10.24 ms | 32.5× |
+| 2000 nested elements | 113.19 µs | 710.14 µs | 6.3× |
+| 2 MiB text node | 186.75 µs | 14.84 ms | 79.5× |
+| 5000 entity references | 29.62 µs | 8.28 ms | 280× |
+| 1000 namespaced elements | 112.58 µs | 1.09 ms | 9.7× |
+| read all text, catalogue | 1.17 ms | 9.74 ms | 8.3× |
+| read all text, entities | 636.07 µs | 8.66 ms | 13.6× |
 
-`wasm-gc` and `wasm` agree in direction; the full three-backend table, the fixtures, and the measurement method are in [`benchmark/README.md`](benchmark/README.md).
+`wasm` reaches 19.0× on the catalogue and 721× on entity-heavy input; `wasm-gc` is narrower (7.9× and 112×) because its allocator is cheap enough that the reference parser's per-event objects cost little. The full three-backend table, the fixtures, and the measurement method are in [`benchmark/README.md`](benchmark/README.md).
 
 ## Install
 

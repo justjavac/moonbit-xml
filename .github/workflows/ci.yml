@@ -1,0 +1,95 @@
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit nightly
+        if: ${{ matrix.os != 'windows-latest' }}
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s nightly
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install MoonBit nightly on Windows
+        if: ${{ matrix.os == 'windows-latest' }}
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+          $env:MOONBIT_INSTALL_VERSION = "nightly"
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          "C:\Users\runneradmin\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Fetch dependencies
+        shell: bash
+        run: moon update
+      - run: moon version --all
+      - run: moon fmt --check
+      - name: Check, test, and build every backend
+        shell: bash
+        run: |
+          set -e
+          for target in native wasm wasm-gc; do
+            echo "::group::$target"
+            moon check --target "$target" --deny-warn
+            moon test --target "$target"
+            moon build --target "$target" --release
+            echo "::endgroup::"
+          done
+
+  bench:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit nightly
+        if: ${{ matrix.os != 'windows-latest' }}
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s nightly
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install MoonBit nightly on Windows
+        if: ${{ matrix.os == 'windows-latest' }}
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+          $env:MOONBIT_INSTALL_VERSION = "nightly"
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          "C:\Users\runneradmin\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Fetch dependencies
+        shell: bash
+        run: moon update
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: moon version --all
+      - name: Bench
+        shell: bash
+        run: |
+          set -o pipefail
+          failed=0
+          for target in native wasm wasm-gc; do
+            echo "## ${{ matrix.os }} / ${target}" | tee -a results.md
+            echo "" >> results.md
+            if moon bench --target "$target" --release -p justjavac/xml-benchmark --file bench.mbt 2>&1 | tee out.txt; then
+              echo '```' >> results.md
+              grep -E "bench .*(ok|FAILED)|ns ±|µs ±|ms ±| s ±|Total tests" out.txt >> results.md || true
+              echo '```' >> results.md
+            else
+              echo "_(target failed or unsupported)_" >> results.md
+              failed=1
+            fi
+            echo "" >> results.md
+          done
+          exit "$failed"
+      - name: Summary
+        shell: bash
+        run: cat results.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ matrix.os }}
+          path: results.md

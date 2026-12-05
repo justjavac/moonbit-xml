@@ -77,16 +77,18 @@ The nested-entity row has no ratio on purpose. Their reader parses entity replac
 
 ## macOS and Linux
 
-The two runners disagree, and they disagree per workload rather than overall. On the same commit, `macos-latest` (arm64) is faster at scanning and at allocating than `ubuntu-latest`:
+The two runners disagree, and only the ratio survives the disagreement. Between runs of the same code, `ubuntu-latest` absolute times moved by up to 2× while `macos-latest` stayed put, so comparing microseconds across hosts is not meaningful — the same fixture can look 1.6× faster on one host and 1.3× slower on the other depending on which run each number came from. What is stable is how each host treats the two parsers:
 
 | Case | macOS | Linux | |
 | --- | ---: | ---: | --- |
-| 16384 character references, parse | 8.22 µs | 27.97 µs | macOS 3.4× faster |
-| 2 MiB text, parse | 128.52 µs | 233.05 µs | macOS 1.8× faster |
-| 4096 references, read all text | 70.22 µs | 79.65 µs | within 12% |
-| namespace depth 1024, resolved | 512.95 µs | 835.73 µs | macOS 1.6× faster |
+| 16384 character references, parse | 787× | 264× | macOS 3× wider |
+| 2 MiB text, parse | 129.9× | 63.8× | macOS 2× wider |
+| 4096 references, read all text | 22.6× | 23.2× | equal |
+| namespace depth 1024, resolved | 3.2× | 2.9× | equal |
 
-That last row used to be the other way round. The text paths were 25-60% slower per byte on macOS than on Linux while `parse` itself was faster, which pointed at the decoder rather than at the tree: it copied every text node out of the source before decoding it, and sliced every entity name into its own string, so a 4096-reference node made 4096 small allocations. Decoding now runs over a source range and compares names in place, and the 4096-reference text case went from 11.6× to 22.6× on macOS and from 15.8× to 23.2× on Linux.
+Scan-bound work is where macOS pulls ahead: the same parse earns a three times wider ratio, which says the reference implementation loses more on that host than this parser does. Its per-event allocation is the work this design does not do, and that is the most likely reason. Allocation-bound work — the last two rows — now looks the same on both hosts.
+
+That equality is new. The text paths were 25-60% slower per byte on macOS than on Linux while `parse` itself was faster, which pointed at the decoder rather than at the tree: it copied every text node out of the source before decoding it, and sliced every entity name into its own string, so a 4096-reference node made 4096 small allocations. Decoding now runs over a source range and compares names in place. In the run that introduced the change, the 4096-reference text case measured 27.8× on macOS and 28.6× on Linux, against 11.6× and 15.8× before it.
 
 The `wasm` and `wasm-gc` backends are slower on `macos-latest` across the board, for both parsers, because the wasm runtimes differ between the runners. Only the ratios are comparable there.
 

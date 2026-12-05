@@ -289,3 +289,21 @@ test "attributes stop at the start tag of an element with children" {
   assert_eq(doc.find("d").unwrap().get_attr("e"), Some("3"))
   assert_eq(doc.find("d").unwrap().attributes().length(), 1)
 }
+
+///|
+test "a wide scope resolves through the index and keeps the later binding" {
+  let out = StringBuilder()
+  out.write_string("<r")
+  for i in 0..<20 {
+    out.write_string(" xmlns:p\{i}=\"urn:\{i}\"")
+  }
+  out.write_string("><m xmlns:p7=\"urn:override\"><p7:c/><p19:d/></m></r>")
+  let doc = @xml.parse(out.to_string())
+  assert_eq(doc.root().unwrap().namespace_uri(), None)
+  let c = doc.find("c").unwrap()
+  assert_eq(c.namespace_uri(), Some("urn:override"))
+  assert_eq(doc.find("d").unwrap().namespace_uri(), Some("urn:19"))
+  // A second query reads the index the first one built.
+  assert_eq(c.namespace_uri(), Some("urn:override"))
+  assert_eq(doc.find("d").unwrap().namespace_uri(), Some("urn:19"))
+}

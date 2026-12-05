@@ -34,7 +34,7 @@ pub struct Tree {
   mut entities : Map[String, String]?
   mut values : Array[String?]?
   mut pairs : Array[Array[String]?]?
-  mut bindings : Array[Array[(String, String)]?]?
+  mut bindings : Array[Scope?]?
 }
 
 ///|

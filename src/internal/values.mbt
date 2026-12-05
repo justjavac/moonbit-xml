@@ -416,17 +416,28 @@ fn is_declaration(name : String) -> Bool {
 }
 
 ///|
+/// The namespace declarations in effect for one element.
+///
+/// A scope is shared by every element that inherits it, so a wide root costs
+/// one list no matter how many descendants it has. `index` is filled the first
+/// time a wide scope is queried and then reused by everyone sharing it.
+pub struct Scope {
+  list : Array[(String, String)]
+  mut index : Map[String, String]?
+}
+
+///|
+/// Above this many bindings a reverse scan costs more than a hash lookup.
+const SCOPE_INDEX_MIN : Int32 = 16
+
+///|
 /// The declarations `id` adds to `inherited`.
 ///
 /// A scope that declares nothing returns `inherited` unchanged, so the common
-/// case shares the parent's list instead of copying it. This is what keeps a
+/// case shares the parent's scope instead of copying it. This is what keeps a
 /// deep document with a wide root cheap: only the elements that introduce a
-/// prefix pay for an array.
-fn extend_bindings(
-  tree : Tree,
-  id : Int32,
-  inherited : Array[(String, String)],
-) -> Array[(String, String)] {
+/// prefix pay for a list.
+fn extend_bindings(tree : Tree, id : Int32, inherited : Scope) -> Scope {
   if tree.kind[id] != Kind::Element {
     return inherited
   }
@@ -444,8 +455,8 @@ fn extend_bindings(
     return inherited
   }
   let output : Array[(String, String)] = []
-  output.reserve_capacity(inherited.length() + list.length() / 2)
-  output.append(inherited)
+  output.reserve_capacity(inherited.list.length() + list.length() / 2)
+  output.append(inherited.list)
   let mut i = 0
   while i < list.length() {
     let name = list[i]
@@ -459,22 +470,22 @@ fn extend_bindings(
     }
     i += 2
   }
-  output
+  { list: output, index: None, }
 }
 
 ///|
 /// The namespace declarations in scope at `id`, outermost first.
 ///
 /// Each entry is a prefix and its URI; the empty prefix is the default
-/// namespace. Bindings are built from the nearest ancestor that already has
-/// them and cached per element, so a document that never asks about namespaces
-/// pays nothing and a repeated query is a lookup.
-pub fn bindings(tree : Tree, id : Int32) -> Array[(String, String)] {
+/// namespace. Scopes are built from the nearest ancestor that already has one
+/// and cached per element, so a document that never asks about namespaces pays
+/// nothing and a repeated query is a lookup.
+fn scope_at(tree : Tree, id : Int32) -> Scope {
   if tree.bindings is Some(cache) && cache[id] is Some(cached) {
     return cached
   }
   let chain : Array[Int32] = []
-  let mut inherited : Array[(String, String)] = []
+  let mut inherited : Scope = { list: [], index: None, }
   let mut current = id
   while current >= 0 {
     if tree.bindings is Some(cache) && cache[current] is Some(cached) {
@@ -503,7 +514,24 @@ pub fn namespace_uri(tree : Tree, id : Int32, prefix : String) -> String? {
   if prefix == "xml" {
     return Some("http://www.w3.org/XML/1998/namespace")
   }
-  let list = bindings(tree, id)
+  let scope = scope_at(tree, id)
+  let list = scope.list
+  if list.length() > SCOPE_INDEX_MIN {
+    if scope.index is None {
+      let index : Map[String, String] = Map([])
+      let mut i = 0
+      while i < list.length() {
+        let (bound, uri) = list[i]
+        index[bound] = uri
+        i += 1
+      }
+      scope.index = Some(index)
+    }
+    return match scope.index.unwrap().get(prefix) {
+      Some(uri) => if uri == "" { None } else { Some(uri) }
+      None => None
+    }
+  }
   let mut i = list.length() - 1
   while i >= 0 {
     let (bound, uri) = list[i]

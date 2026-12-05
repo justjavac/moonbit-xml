@@ -1,5 +1,9 @@
 import {
   "justjavac/xml",
   "Milky2018/xml" @milk,
+  "moonbit-community/XMLParser" @xparser,
+  "moonbitstack/moonxml/xml" @stackxml,
+  "marianoguerra/xml" @mgxml,
+  "thy1016/moonxml/base" @thyxml,
   "moonbitlang/core/bench",
 }

@@ -76,7 +76,7 @@ jobs:
             echo "## ${{ matrix.os }} / ${target}" | tee -a results.md
             echo "" >> results.md
             echo '```' >> results.md
-            for file in bench.mbt bench_upstream.mbt; do
+            for file in bench.mbt bench_upstream.mbt bench_ecosystem.mbt; do
               if moon bench --target "$target" --release -p justjavac/xml-benchmark --file "$file" 2>&1 | tee out.txt; then
                 grep -E "bench .*(ok|FAILED)|ns ±|µs ±|ms ±| s ±|Total tests" out.txt >> results.md || true
               else

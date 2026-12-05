@@ -19,20 +19,20 @@ Same input, same amount of materialized output — the tree here, the event arra
 
 | Workload | justjavac/xml | Milky2018/xml | Ratio |
 | --- | ---: | ---: | ---: |
-| catalogue, 2000 items (260 KB) | 414.25 µs | 7.47 ms | 18.0× |
-| 1000 rows × 20 attributes | 228.51 µs | 7.35 ms | 32.2× |
-| 2000 nested elements | 53.37 µs | 473.60 µs | 8.9× |
-| 2 MiB text node | 187.30 µs | 8.81 ms | 47.0× |
-| 5000 entity references | 17.36 µs | 5.80 ms | 334× |
-| 1000 namespaced elements | 62.23 µs | 736.93 µs | 11.8× |
-| read all text, catalogue | 631.50 µs | 7.68 ms | 12.2× |
-| read all text, entities | 164.74 µs | 5.89 ms | 35.7× |
+| catalogue, 2000 items (260 KB) | 520.77 µs | 7.70 ms | 14.8× |
+| 1000 rows × 20 attributes | 240.42 µs | 8.20 ms | 34.1× |
+| 2000 nested elements | 62.94 µs | 556.95 µs | 8.85× |
+| 2 MiB text node | 166.36 µs | 11.15 ms | 67.0× |
+| 5000 entity references | 27.48 µs | 6.72 ms | 245× |
+| 1000 namespaced elements | 69.73 µs | 794.39 µs | 11.4× |
+| read all text, catalogue | 749.35 µs | 8.26 ms | 11.0× |
+| read all text, entities | 177.47 µs | 6.81 ms | 38.4× |
 
-`wasm` reaches 27× on the catalogue and 669× on entity-heavy input; `wasm-gc` is narrower (8.9× and 91×) because its allocator is cheap enough that the reference parser's per-event objects cost little. Absolute times on shared runners move by up to 2× between runs; the ratios are the stable part.
+`wasm` reaches 23.8× on the catalogue and 672× on entity-heavy input; `wasm-gc` is narrower (8.72× and 86.6×) because its allocator is cheap enough that the reference parser's per-event objects cost little. Absolute times belong to a runner and move by up to 2× between them; the ratios are the stable part.
 
-The other side is [`moonbit-community/xml-mbt`](https://github.com/moonbit-community/xml-mbt), which publishes as `Milky2018/xml`. Its own seven benchmark cases are reproduced too, in `benchmark/bench_upstream.mbt`; the narrowest result there is namespace resolution on `wasm-gc` at 1.6×, and the widest is 723× on 16384 character references.
+The other side is [`moonbit-community/xml-mbt`](https://github.com/moonbit-community/xml-mbt), which publishes as `Milky2018/xml`. Its own seven benchmark cases are reproduced too, in `benchmark/bench_upstream.mbt`; the narrowest result there is namespace resolution on `wasm-gc` at 2.0×, and the widest is 743× on 16384 character references.
 
-Four more XML parsers published on mooncakes are measured against the same fixtures: `marianoguerra/xml`, `moonbit-community/XMLParser`, `moonbitstack/moonxml`, and `thy1016/moonxml`. The closest of them is `marianoguerra/xml` at 8.0× on native and 2.2× on the `wasm-gc` catalogue; no other library comes within 7.0× on any fixture. The full three-backend tables, the fixtures, and the measurement method are in [`benchmark/README.md`](benchmark/README.md).
+Four more XML parsers published on mooncakes are measured against the same fixtures: `marianoguerra/xml`, `moonbit-community/XMLParser`, `moonbitstack/moonxml`, and `thy1016/moonxml`. The closest of them is `marianoguerra/xml` at 6.5× on native and 1.9× on the `wasm-gc` catalogue; no other library comes within 7.9× on any fixture. The full three-backend tables, the fixtures, and the measurement method are in [`benchmark/README.md`](benchmark/README.md).
 
 ## Install
 

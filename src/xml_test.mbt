@@ -317,3 +317,15 @@ test "an undeclared entity is kept as written" {
   let declared = @xml.parse("<!DOCTYPE r [<!ENTITY a \"x\">]><r>&a; &b;</r>")
   assert_eq(declared.root().unwrap().text(), "x &b;")
 }
+
+///|
+test "the quick start in the readme compiles and runs" {
+  // Kept in step with README.mbt.md, whose code block no tool checks.
+  let doc = @xml.parse(
+    "<r xmlns:p=\"urn:p\"><p:item id=\"1\">Hi &amp; bye</p:item></r>",
+  )
+  let item = doc.find("item").unwrap()
+  assert_eq(item.namespace_uri(), Some("urn:p"))
+  assert_eq(item.get_attr("id"), Some("1"))
+  assert_eq(item.text(), "Hi & bye")
+}

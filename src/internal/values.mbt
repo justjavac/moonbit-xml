@@ -171,36 +171,34 @@ fn decode_range(
   depth : Int32,
   budget : Int32,
 ) -> Int32 {
-  if find_in(source, "&", from, to) == -1 {
-    out.write_substring(source, from, to - from)
-    return budget
-  }
-  let mut i = from
+  let mut at = from
   let mut budget = budget
   let mut clean = from
-  while i < to {
+  while true {
+    // The budget is a safety valve for entity bombs: once it runs out, the
+    // rest of the node is dropped rather than expanded.
     if budget <= 0 {
       return 0
     }
-    if unsafe_code_at(source, i) == 38 {
-      if i > clean {
-        out.write_substring(source, clean, i - clean)
-      }
-      let (next, remaining) = decode_reference(
-        tree, out, source, i, to, depth, budget,
-      )
-      if next == -1 {
-        out.write_char('&')
-        i += 1
-        budget -= 1
-      } else {
-        i = next
-        budget = remaining
-      }
-      clean = i
-      continue
+    let hit = find_in(source, "&", at, to)
+    if hit == -1 {
+      break
     }
-    i += 1
+    if hit > clean {
+      out.write_substring(source, clean, hit - clean)
+    }
+    let (next, remaining) = decode_reference(
+      tree, out, source, hit, to, depth, budget,
+    )
+    if next == -1 {
+      out.write_char('&')
+      at = hit + 1
+      budget -= 1
+    } else {
+      at = next
+      budget = remaining
+    }
+    clean = at
   }
   if to > clean {
     out.write_substring(source, clean, to - clean)

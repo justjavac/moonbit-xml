@@ -1,0 +1,8 @@
+_build/
+.mooncakes/
+target/
+*.exe
+*.wasm
+*.lib
+*.exp
+*.obj

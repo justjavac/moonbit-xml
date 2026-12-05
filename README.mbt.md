@@ -6,7 +6,7 @@ Lossless XML parsing with UTF-16 source offsets, namespace resolution, and lazy 
 
 ## Performance
 
-Parsing a 260 KB catalogue takes **578 µs on native** — about **13× faster** than `Milky2018/xml` on the same input while materializing the same document. The gap widens on entity-heavy input, where lazy decoding avoids expanding entities nobody reads: **340×** on 5000 references, and **46×** on a 2 MiB text node. `wasm` reaches 21× on the catalogue; `wasm-gc` is narrower (8.5×) because its allocator is cheap enough that per-event objects cost little.
+Parsing a 260 KB catalogue takes **634 µs on native** — about **14× faster** than `Milky2018/xml` on the same input while materializing the same document. The gap widens on entity-heavy input, where lazy decoding avoids expanding entities nobody reads: **784×** on 5000 references, and **140×** on a 2 MiB text node. `wasm` reaches 18× on the catalogue; `wasm-gc` is narrower (6.9×) because its allocator is cheap enough that per-event objects cost little.
 
 ## Install
 

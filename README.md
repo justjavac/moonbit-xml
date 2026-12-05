@@ -19,18 +19,18 @@ Same input, same amount of materialized output — the tree here, the event arra
 
 | Workload | justjavac/xml | Milky2018/xml | Ratio |
 | --- | ---: | ---: | ---: |
-| catalogue, 2000 items (260 KB) | 577.52 µs | 7.55 ms | 13.1× |
-| 1000 rows × 20 attributes | 270.56 µs | 7.42 ms | 27.4× |
-| 2000 nested elements | 80.46 µs | 484.83 µs | 6.0× |
-| 2 MiB text node | 185.53 µs | 8.58 ms | 46.2× |
-| 5000 entity references | 17.57 µs | 5.97 ms | 340× |
-| 1000 namespaced elements | 83.56 µs | 773.59 µs | 9.3× |
-| read all text, catalogue | 853.67 µs | 7.74 ms | 9.1× |
-| read all text, entities | 430.82 µs | 6.00 ms | 13.9× |
+| catalogue, 2000 items (260 KB) | 633.64 µs | 9.05 ms | 14.3× |
+| 1000 rows × 20 attributes | 276.80 µs | 8.15 ms | 29.4× |
+| 2000 nested elements | 90.89 µs | 582.60 µs | 6.4× |
+| 2 MiB text node | 97.06 µs | 13.55 ms | 139.6× |
+| 5000 entity references | 8.39 µs | 6.58 ms | 784× |
+| 1000 namespaced elements | 82.06 µs | 856.75 µs | 10.4× |
+| read all text, catalogue | 863.94 µs | 10.21 ms | 11.8× |
+| read all text, entities | 433.66 µs | 10.05 ms | 23.2× |
 
-`wasm` reaches 20.7× on the catalogue and 665× on entity-heavy input; `wasm-gc` is narrower (8.5× and 90.5×) because its allocator is cheap enough that the reference parser's per-event objects cost little.
+`wasm` reaches 17.8× on the catalogue and 512× on entity-heavy input; `wasm-gc` is narrower (6.9× and 72.0×) because its allocator is cheap enough that the reference parser's per-event objects cost little. Absolute times on shared runners move by up to 50% between runs; the ratios are the stable part.
 
-The other side is [`moonbit-community/xml-mbt`](https://github.com/moonbit-community/xml-mbt), which publishes as `Milky2018/xml`. Its own seven benchmark cases are reproduced too, in `benchmark/bench_upstream.mbt`; the narrowest result there is namespace resolution on `wasm-gc` at 1.6×, and the widest is 711× on a 16384-reference queue. The full three-backend tables, the fixtures, and the measurement method are in [`benchmark/README.md`](benchmark/README.md).
+The other side is [`moonbit-community/xml-mbt`](https://github.com/moonbit-community/xml-mbt), which publishes as `Milky2018/xml`. Its own seven benchmark cases are reproduced too, in `benchmark/bench_upstream.mbt`; the narrowest result there is namespace resolution on `wasm-gc` at 1.9×, and the widest is 780× on a 4096-reference queue. The full three-backend tables, the fixtures, and the measurement method are in [`benchmark/README.md`](benchmark/README.md).
 
 ## Install
 

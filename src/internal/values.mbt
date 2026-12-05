@@ -254,7 +254,11 @@ pub fn pairs(tree : Tree, id : Int32) -> Array[String] {
   }
   let output : Array[String] = []
   let source = tree.source
-  let end = tree.end[id] - 1
+  // `from` is where the element's content starts, which for an element is the
+  // offset of the `>` that ends its start tag. `end` would be the end of the
+  // whole element, so scanning to it would read the attributes of every
+  // descendant as well.
+  let end = tree.from[id] - 1
   let mut i = tree.head[id]
   while i < end {
     let code = unsafe_code_at(source, i)

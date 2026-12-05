@@ -252,3 +252,18 @@ test "attribute order and duplicates follow the source" {
   attrs.each(fn(name, _value) { seen.push(name) })
   assert_eq(seen, ["b", "a"])
 }
+
+///|
+test "attributes stop at the start tag of an element with children" {
+  let doc = @xml.parse(
+    "<r id=\"1\" kind=\"k\"><c id=\"2\"><d e=\"3\"/></c></r>",
+  )
+  let root = doc.root().unwrap()
+  let attrs = root.attributes()
+  assert_eq(attrs.length(), 2)
+  assert_eq(attrs.get("id"), Some("1"))
+  assert_eq(attrs.get("kind"), Some("k"))
+  assert_eq(doc.find("c").unwrap().get_attr("id"), Some("2"))
+  assert_eq(doc.find("d").unwrap().get_attr("e"), Some("3"))
+  assert_eq(doc.find("d").unwrap().attributes().length(), 1)
+}

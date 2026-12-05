@@ -1,0 +1,5 @@
+import {
+  "justjavac/xml",
+  "Milky2018/xml" @milk,
+  "moonbitlang/core/bench",
+}

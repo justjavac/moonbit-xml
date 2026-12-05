@@ -307,3 +307,13 @@ test "a wide scope resolves through the index and keeps the later binding" {
   assert_eq(c.namespace_uri(), Some("urn:override"))
   assert_eq(doc.find("d").unwrap().namespace_uri(), Some("urn:19"))
 }
+
+///|
+test "an undeclared entity is kept as written" {
+  let doc = @xml.parse("<r>a &nope; b</r>")
+  assert_eq(doc.root().unwrap().text(), "a &nope; b")
+  // The same when a doctype declares a different entity, so the lookup runs
+  // against the table and misses.
+  let declared = @xml.parse("<!DOCTYPE r [<!ENTITY a \"x\">]><r>&a; &b;</r>")
+  assert_eq(declared.root().unwrap().text(), "x &b;")
+}

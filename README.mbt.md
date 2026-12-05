@@ -29,7 +29,7 @@ test "parse and query" {
 
 ## Performance
 
-A 260 KB catalogue parses in **613 µs on native**, about **14× faster** than `Milky2018/xml` on the same input while materializing the same document, and up to **827×** on entity-heavy text, which lazy decoding never expands. `wasm` reaches 15×; `wasm-gc` is narrower at 9.7×. Of the six XML parsers on mooncakes this is the fastest — the nearest, `marianoguerra/xml`, is 1.6× behind on the `wasm-gc` catalogue. Tables and method: [`benchmark/README.md`](benchmark/README.md).
+A 260 KB catalogue parses in **414 µs on native**, about **18× faster** than `Milky2018/xml` on the same input while materializing the same document, and **334×** on entity-heavy text, which lazy decoding never expands. `wasm` reaches 27×; `wasm-gc` is narrower at 8.9×. Of the six XML parsers on mooncakes this is the fastest — the nearest, `marianoguerra/xml`, is 2.2× behind on the `wasm-gc` catalogue. Tables and method: [`benchmark/README.md`](benchmark/README.md).
 
 ## Design
 

@@ -68,6 +68,7 @@ pub(all) enum NodeKind {
 ///   assert_eq(b.parent().unwrap().kind(), @xml.NodeKind::Element)
 /// }
 /// ```
+#warnings("-pub_struct_all_private")
 pub struct Cursor {
   priv ctx : Context
   priv id : Int32
@@ -96,6 +97,7 @@ pub struct Cursor {
 ///   assert_eq(seen, ["a=1", "b=x & y"])
 /// }
 /// ```
+#warnings("-pub_struct_all_private")
 pub struct Attributes {
   priv pairs : Array[String]
 }
@@ -128,6 +130,7 @@ pub(all) enum Parent {
 ///   assert_true(doc.is_well_formed())
 /// }
 /// ```
+#warnings("-pub_struct_all_private")
 pub struct Document {
   priv ctx : Context
 }
@@ -137,6 +140,7 @@ pub struct Document {
 ///
 /// Reading a name, an attribute, or the text allocates only what was asked for
 /// and caches it on the document, so asking twice decodes once.
+#warnings("-pub_struct_all_private")
 pub struct Element {
   priv ctx : Context
   priv id : Int32
@@ -148,6 +152,7 @@ pub struct Element {
 /// The source is kept as written: `Text::value` decodes entity and character
 /// references, `Text::raw` does not. A run of text between two tags is one
 /// node, even when it contains references.
+#warnings("-pub_struct_all_private")
 pub struct Text {
   priv ctx : Context
   priv id : Int32
@@ -158,6 +163,7 @@ pub struct Text {
 ///
 /// Its content is never decoded: `<![CDATA[a &amp; b]]>` yields the literal
 /// `a &amp; b`, seven characters that look like a reference and are not one.
+#warnings("-pub_struct_all_private")
 pub struct CData {
   priv ctx : Context
   priv id : Int32
@@ -165,6 +171,7 @@ pub struct CData {
 
 ///|
 /// A comment, from `<!--` to `-->`.
+#warnings("-pub_struct_all_private")
 pub struct Comment {
   priv ctx : Context
   priv id : Int32
@@ -175,6 +182,7 @@ pub struct Comment {
 ///
 /// `<?xml version="1.0"?>` is a `PI` whose target is `xml` and whose data is
 /// `version="1.0"`; the declaration is not special-cased beyond that.
+#warnings("-pub_struct_all_private")
 pub struct PI {
   priv ctx : Context
   priv id : Int32
@@ -185,6 +193,7 @@ pub struct PI {
 ///
 /// The declaration is recorded as written. Its internal subset is scanned for
 /// general entity declarations, and nothing else in it is interpreted.
+#warnings("-pub_struct_all_private")
 pub struct DocType {
   priv ctx : Context
   priv id : Int32
